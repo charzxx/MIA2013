@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>MIA2013 Forum</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background: #f0f0f0;
+    }
+    h1 {
+      text-align: center;
+    }
+    #loginSection, #forumSection {
+      max-width: 600px;
+      margin: auto;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 10px;
+      font-size: 16px;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #1da1f2;
+      color: white;
+      border: none;
+      cursor: pointer;
+      margin-right: 5px;
+      border-radius: 5px;
+    }
+    button:hover {
+      background-color: #0c85d0;
+    }
+    .post {
+      background: white;
+      padding: 10px;
+      margin-top: 10px;
+      border-radius: 5px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      position: relative;
+      cursor: default;
+    }
+    .post:hover {
+      background-color: #e9f5ff;
+    }
+    .username {
+      font-weight: bold;
+    }
+    .timestamp {
+      font-size: 0.8em;
+      color: #666;
+      margin-left: 8px;
+      font-family: monospace;
+    }
+    #secretLogoutBtn {
+      background-color: #f44336;
+      margin-bottom: 15px;
+    }
+    #logoutBtn {
+      background-color: #555;
+      margin-bottom: 15px;
+    }
+    #logoutBtn:hover {
+      background-color: #333;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>MIA2013 Forum</h1>
+  <center><h4>Leave a message for the future</h4></center>
+
+  <!-- Login Section -->
+  <div id="loginSection">
+    <h3>Enter Your Username and Password</h3>
+    <input type="text" id="usernameInput" placeholder="Username..." />
+    <input type="password" id="passwordInput" placeholder="Password..." />
+    <button id="loginButton">Login / Register</button>
+  </div>
+
+  <!-- Forum Section -->
+  <div id="forumSection" style="display: none;">
+    <p>Logged in as: <span id="displayUsername"></span></p>
+    <!-- Normal logout button -->
+    <button id="logoutBtn">Logout</button>
+
+    <textarea id="postInput" placeholder="What's happening?" rows="3"></textarea><br>
+    <button id="postButton">Post</button>
+    <div id="postList"></div>
+  </div>
+
+  <script>
+    const usernameInput = document.getElementById("usernameInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const loginButton = document.getElementById("loginButton");
+    const postInput = document.getElementById("postInput");
+    const postButton = document.getElementById("postButton");
+    const postList = document.getElementById("postList");
+    const forumSection = document.getElementById("forumSection");
+    const loginSection = document.getElementById("loginSection");
+    const displayUsername = document.getElementById("displayUsername");
+    const logoutBtn = document.getElementById("logoutBtn");
+
+    // Store user data: {username: password}
+    let users = JSON.parse(localStorage.getItem("forumUsers")) || {};
+    let currentUser = localStorage.getItem("forumCurrentUser");
+    let posts = JSON.parse(localStorage.getItem("forumPosts")) || [];
+
+    // Hardcoded first post from 2013 by MIA2013 OWNER
+    const firstPost2013 = {
+      user: "MIA2013 OWNER",
+      text: "This is the very first post of MIA2013. This account will not be used.",
+      timestamp: "2013-01-01T15:17:20"
+    };
+
+    function showForum() {
+      loginSection.style.display = "none";
+      forumSection.style.display = "block";
+      displayUsername.textContent = currentUser;
+      renderPosts();
+      maybeShowSecretLogout();
+    }
+
+    // Secret logout button for "MIA2013 OWNER" only
+    function maybeShowSecretLogout() {
+      const oldLogoutBtn = document.getElementById("secretLogoutBtn");
+      if (oldLogoutBtn) oldLogoutBtn.remove();
+
+      if (currentUser === "MIA2013 OWNER") {
+        const btn = document.createElement("button");
+        btn.id = "secretLogoutBtn";
+        btn.textContent = "Secret Logout";
+        btn.style.backgroundColor = "#f44336";
+        btn.style.color = "white";
+        btn.style.padding = "10px 20px";
+        btn.style.marginBottom = "15px";
+        btn.style.border = "none";
+        btn.style.cursor = "pointer";
+        btn.style.fontSize = "16px";
+        btn.style.borderRadius = "5px";
+
+        btn.addEventListener("click", () => {
+          localStorage.removeItem("forumCurrentUser");
+          location.reload();
+        });
+
+        forumSection.insertBefore(btn, forumSection.firstChild);
+      }
+    }
+
+    // Check if already logged in
+    if (currentUser) {
+      showForum();
+    }
+
+    loginButton.addEventListener("click", () => {
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+
+      if (!username || !password) {
+        alert("Please enter both username and password!");
+        return;
+      }
+
+      if (users[username]) {
+        if (users[username] === password) {
+          currentUser = username;
+          localStorage.setItem("forumCurrentUser", currentUser);
+          showForum();
+        } else {
+          alert("Wrong password, try again!");
+        }
+      } else {
+        users[username] = password;
+        localStorage.setItem("forumUsers", JSON.stringify(users));
+        currentUser = username;
+        localStorage.setItem("forumCurrentUser", currentUser);
+        showForum();
+      }
+    });
+
+    logoutBtn.addEventListener("click", () => {
+      localStorage.removeItem("forumCurrentUser");
+      location.reload();
+    });
+
+    // Format timestamp for MIA2013 OWNER posts as "2013/mm/dd"
+    // Others show "yyyy/mm/dd"
+    function formatDateForUser(postData) {
+      const d = new Date(postData.timestamp);
+      let y, m, day;
+      if(postData.user === "MIA2013 OWNER") {
+        y = 2013;
+        m = (d.getMonth() + 1).toString().padStart(2, "0");
+        day = d.getDate().toString().padStart(2, "0");
+      } else {
+        y = d.getFullYear();
+        m = (d.getMonth() + 1).toString().padStart(2, "0");
+        day = d.getDate().toString().padStart(2, "0");
+      }
+      return `${y}/${m}/${day}`;
+    }
+
+    function renderPosts() {
+      postList.innerHTML = "";
+
+      // Show the hardcoded first post from 2013 always on top
+      const firstPostEl = createPostElement(firstPost2013);
+      postList.appendChild(firstPostEl);
+
+      // Show other posts made today or by MIA2013 OWNER
+      const todayStr = new Date().toISOString().slice(0,10); // "yyyy-mm-dd"
+
+      posts.forEach(postData => {
+        // Show if post by MIA2013 OWNER (any date) OR post from today
+        const postDateStr = postData.timestamp.slice(0,10);
+        if (postData.user === "MIA2013 OWNER" || postDateStr === todayStr) {
+          const postEl = createPostElement(postData);
+          postList.appendChild(postEl);
+        }
+      });
+    }
+
+    // Create a post element with secret delete functionality on click for MIA2013 OWNER
+    function createPostElement(postData) {
+      const post = document.createElement("div");
+      post.className = "post";
+
+      const timeStr = formatDateForUser(postData);
+
+      post.innerHTML = `<span class="username">@${postData.user}</span> <span class="timestamp">${timeStr}</span>: ${postData.text}`;
+
+      // Secret delete on clicking the post text only if currentUser is MIA2013 OWNER
+      if(currentUser === "MIA2013 OWNER") {
+        post.style.cursor = "pointer";
+        post.title = "Click to delete this post (secret)";
+
+        post.addEventListener("click", () => {
+          if(confirm("Delete this post?")) {
+            // Find index of this post in posts array (ignore the firstPost2013 since it's hardcoded)
+            const index = posts.findIndex(p => p.timestamp === postData.timestamp && p.text === postData.text && p.user === postData.user);
+            if(index !== -1) {
+              posts.splice(index,1);
+              localStorage.setItem("forumPosts", JSON.stringify(posts));
+              renderPosts();
+            } else {
+              alert("Can't delete this post (hardcoded or not found)");
+            }
+          }
+        });
+      }
+
+      return post;
+    }
+
+    postButton.addEventListener("click", () => {
+      const text = postInput.value.trim();
+      if (text !== "") {
+        const postData = {
+          user: currentUser,
+          text: text,
+          timestamp: new Date().toISOString()
+        };
+        posts.push(postData);
+        localStorage.setItem("forumPosts", JSON.stringify(posts));
+        renderPosts();
+        postInput.value = "";
+      }
+    });
+  </script>
+
+</body>
+</html>
